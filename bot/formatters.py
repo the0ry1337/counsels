@@ -12,7 +12,7 @@ def format_company_report(data: dict) -> str:
             "❌ *Компания не найдена*\n\n"
             f"Запрос: `{_esc(data.get('query', ''))}`\n\n"
             "Проверьте правильность названия или "
-            "统一社会信用代码 (USCC)."
+            "统一社会信用代码 \\(USCC\\)\\."
         )
 
     company: CompanyInfo = data["company"]

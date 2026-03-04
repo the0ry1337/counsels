@@ -71,9 +71,6 @@ async def handle_query(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         result = await company_search.search(query)
         report = format_company_report(result)
 
-        # Delete the "searching" message
-        await status_msg.delete()
-
         # Split long messages (Telegram limit: 4096 chars)
         for chunk in _split_message(report, 4000):
             await update.message.reply_text(
@@ -81,11 +78,19 @@ async def handle_query(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 parse_mode="MarkdownV2",
             )
 
+        # Delete the "searching" message after successful reply
+        await status_msg.delete()
+
     except Exception:
         logger.exception("Error searching for %s", query)
-        await status_msg.edit_text(
-            "❌ Произошла ошибка при поиске. Попробуйте позже."
-        )
+        try:
+            await status_msg.edit_text(
+                "❌ Произошла ошибка при поиске. Попробуйте позже."
+            )
+        except Exception:
+            await update.message.reply_text(
+                "❌ Произошла ошибка при поиске. Попробуйте позже."
+            )
 
 
 def _split_message(text: str, max_len: int) -> list[str]:
