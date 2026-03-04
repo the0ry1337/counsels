@@ -23,7 +23,13 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
-        logger.error("TELEGRAM_BOT_TOKEN is not set. Exiting.")
+        env_keys = [k for k in os.environ if "TOKEN" in k or "BOT" in k or "TELEGRAM" in k]
+        logger.error(
+            "TELEGRAM_BOT_TOKEN is not set. Exiting. "
+            "Related env vars found: %s. Total env vars: %d",
+            env_keys or "none",
+            len(os.environ),
+        )
         sys.exit(1)
 
     app = ApplicationBuilder().token(token).build()
