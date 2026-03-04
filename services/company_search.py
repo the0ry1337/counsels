@@ -4,12 +4,16 @@ Main orchestrator — aggregates data from all available sources.
 
 from __future__ import annotations
 
+import logging
+import os
 import re
 from datetime import datetime
 
 from models.company import CompanyInfo
 from services import opencorporates, gsxt_scraper, court_search
 from services.analysis import assess_collection_potential
+
+logger = logging.getLogger(__name__)
 
 
 def _looks_like_uscc(query: str) -> bool:
@@ -25,31 +29,57 @@ async def search(query: str) -> dict:
     query = query.strip()
     company: CompanyInfo | None = None
     search_results: list[dict] = []
+    source_errors: list[str] = []
 
     # 1. Try GSXT first (most authoritative)
+    logger.info("Searching GSXT for: %s", query)
     gsxt_info = await gsxt_scraper.get_company_from_gsxt(query)
+    if gsxt_info:
+        logger.info("GSXT returned data for: %s", query)
+    else:
+        logger.warning("GSXT returned no data for: %s", query)
+        source_errors.append("GSXT (国家企业信用信息公示系统): заблокирован / недоступен")
 
     # 2. Try OpenCorporates
+    logger.info("Searching OpenCorporates for: %s", query)
     oc_results = await opencorporates.search_company(query)
 
     oc_info: CompanyInfo | None = None
     if oc_results:
         search_results = oc_results
+        logger.info("OpenCorporates found %d results for: %s", len(oc_results), query)
         # Get details for the first match
         first = oc_results[0]
         if first.get("company_number"):
             oc_info = await opencorporates.get_company_details(
                 first["company_number"]
             )
+    else:
+        logger.warning("OpenCorporates returned no results for: %s", query)
+        if not os.environ.get("OPENCORPORATES_API_KEY"):
+            source_errors.append(
+                "OpenCorporates: API-ключ не установлен "
+                "(установите OPENCORPORATES_API_KEY)"
+            )
+        else:
+            source_errors.append("OpenCorporates: компания не найдена в базе")
 
     # 3. Merge data: prefer GSXT, fill gaps from OpenCorporates
     company = _merge(gsxt_info, oc_info)
 
     if not company:
+        not_found_msg = "Компания не найдена. Проверьте правильность названия или номера."
+        if source_errors:
+            not_found_msg += "\n\nПричины:\n• " + "\n• ".join(source_errors)
+            not_found_msg += (
+                "\n\n💡 Совет: установите переменную окружения "
+                "OPENCORPORATES_API_KEY для доступа к данным. "
+                "Бесплатная регистрация: https://opencorporates.com/users/sign_up"
+            )
         return {
             "found": False,
             "query": query,
-            "message": "Компания не найдена. Проверьте правильность названия или номера.",
+            "message": not_found_msg,
         }
 
     company.query_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

@@ -8,10 +8,13 @@ If GSXT blocks the request, the bot falls back to other data sources.
 
 from __future__ import annotations
 
+import logging
 import re
 
 import httpx
 from bs4 import BeautifulSoup
+
+logger = logging.getLogger(__name__)
 
 from models.company import (
     CompanyInfo,
@@ -46,9 +49,11 @@ async def search_gsxt(query: str) -> list[dict]:
                 params={"searchword": query},
             )
             if resp.status_code != 200:
+                logger.warning("GSXT returned HTTP %s", resp.status_code)
                 return []
             return _parse_search_results(resp.text)
     except Exception:
+        logger.exception("GSXT request failed")
         return []
 
 

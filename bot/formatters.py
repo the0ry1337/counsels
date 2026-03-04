@@ -8,11 +8,11 @@ from models.company import CompanyInfo
 def format_company_report(data: dict) -> str:
     """Build a multi-section text report from search results."""
     if not data.get("found"):
+        msg = data.get("message", "Компания не найдена.")
         return (
             "❌ *Компания не найдена*\n\n"
             f"Запрос: `{_esc(data.get('query', ''))}`\n\n"
-            "Проверьте правильность названия или "
-            "统一社会信用代码 \\(USCC\\)\\."
+            f"{_esc(msg)}"
         )
 
     company: CompanyInfo = data["company"]
